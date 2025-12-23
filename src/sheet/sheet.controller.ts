@@ -28,7 +28,6 @@ export class SheetController {
 
         // 2. Gọi API tương ứng
         const apiResult = await this.externalApi.callApi(record.api);
-
         return {
             found: true,
             phone: record.phone,

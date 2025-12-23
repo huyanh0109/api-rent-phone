@@ -1,51 +1,51 @@
 import { Injectable } from '@nestjs/common';
 import { google } from 'googleapis';
+import * as path from 'path';
 
 @Injectable()
 export class SheetService {
-    private sheets;
+    private sheets: any;
 
     constructor() {
+        // Use the service account JSON file directly
+        const keyFilePath = path.join(process.cwd(), 'service-account.json');
+
         const auth = new google.auth.GoogleAuth({
-            keyFile: 'service-account.json',
+            keyFile: keyFilePath,
             scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
         });
 
         this.sheets = google.sheets({ version: 'v4', auth });
     }
 
-    async getAllRows() {
+    async getRows() {
+        const sheetId = process.env.GOOGLE_SHEET_ID;
+        if (!sheetId) {
+            throw new Error('GOOGLE_SHEET_ID not found');
+        }
+
         const res = await this.sheets.spreadsheets.values.get({
-            spreadsheetId: process.env.GOOGLE_SHEET_ID,
-            range: process.env.GOOGLE_SHEET_RANGE,
+            spreadsheetId: sheetId,
+            range: 'RentPhone',
         });
 
-        return res.data.values || [];
+        return res.data.values ?? [];
     }
 
-    async findByPhone(phone: string): Promise<SheetRecord | null> {
-        const rows = await this.getAllRows();
-        if (rows.length < 2) return null;
+    async findByPhone(phone: string) {
+        const rows = await this.getRows();
+        if (rows.length <= 1) return null;
 
-        const headers = rows[0];        // phone, api, datetime, status
-        const dataRows = rows.slice(1);
+        const data = rows.slice(1);
+        const row = data.find(r => r[0] === phone);
 
-        const row = dataRows.find(r => r[0] === phone);
         if (!row) return null;
 
-        const result: any = {};
-        headers.forEach((h, i) => {
-            result[h] = row[i] ?? null;
-        });
-
-        return result as SheetRecord;
+        return {
+            phone: row[0],
+            api: row[1],
+            datetime: row[2],
+            status: row[3],
+        };
     }
-}
-
-export interface SheetRecord {
-    phone: string;
-    api: string;
-    datetime: string;
-    status: string;
-    [key: string]: any;
 }
